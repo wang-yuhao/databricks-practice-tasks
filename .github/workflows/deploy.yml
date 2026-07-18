@@ -10,35 +10,41 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Setup Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
           python-version: '3.10'
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install databricks-sdk pytest pyspark
+          pip install -r requirements-dev.txt
 
       - name: Run unit tests
+        env:
+          PYTHONPATH: ${{ github.workspace }}
         run: |
           pytest tests/unit/ -v
+
+      - name: Setup Databricks CLI
+        uses: databricks/setup-cli@main
 
       - name: Validate bundle
         env:
           DATABRICKS_HOST: ${{ secrets.DEV_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DEV_TOKEN }}
+          DATABRICKS_AUTH_TYPE: pat
         run: |
-          databricks bundle validate
+          databricks bundle validate -t dev
 
   deploy-dev:
     needs: test
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main'
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Setup Databricks CLI
         uses: databricks/setup-cli@main
@@ -47,15 +53,17 @@ jobs:
         env:
           DATABRICKS_HOST: ${{ secrets.DEV_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DEV_TOKEN }}
+          DATABRICKS_AUTH_TYPE: pat
         run: |
-          databricks bundle deploy --target dev
+          databricks bundle deploy -t dev
 
   deploy-prod:
     needs: deploy-dev
     runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
     environment: production
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Setup Databricks CLI
         uses: databricks/setup-cli@main
@@ -64,6 +72,6 @@ jobs:
         env:
           DATABRICKS_HOST: ${{ secrets.PROD_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.PROD_TOKEN }}
+          DATABRICKS_AUTH_TYPE: pat
         run: |
-          databricks bundle deploy --target prod
-
+          databricks bundle deploy -t prod
