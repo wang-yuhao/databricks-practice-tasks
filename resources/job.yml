@@ -1,0 +1,8 @@
+resources:
+  jobs:
+    hello_job:
+      name: hello-job-${bundle.target}
+      tasks:
+        - task_key: hello_notebook_task
+          notebook_task:
+            notebook_path: ../src/hello_notebook.py
